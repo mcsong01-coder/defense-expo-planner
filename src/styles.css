@@ -256,3 +256,13 @@ table.grid.items td:nth-child(4) { min-width: 200px; }
   .auth-form { width: 100%; }
   .auth-form input { flex: 1; width: auto; }
 }
+
+/* 항공편 입력: 입력칸이 칸 폭을 넘쳐 옆 칸 글자와 겹치던 문제 */
+.leg { align-items: end; }
+.leg input, .leg select { width: 100%; min-width: 0; }
+.leg label.field > span { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .leg { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .leg > label:first-child { grid-column: 1 / -1; } /* 편명은 한 줄 전체 */
+  .leg > span:empty { display: none; }
+}
