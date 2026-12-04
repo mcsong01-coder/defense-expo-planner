@@ -14,6 +14,10 @@ const toggle = (s: SetState, v: string) => {
 };
 const fmt = (s: string) => s.slice(5).replace('-', '.');
 
+/** 휴대폰 화면에서는 필터·목록·상세를 탭으로 나눠 한 번에 하나만 보여 준다. */
+type MobileTab = 'filter' | 'list' | 'detail';
+const isMobile = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 780px)').matches;
+
 export default function Radar({ onPlan }: { onPlan: (id: string) => void }) {
   const today = todayISO();
   const [q, setQ] = useState('');
@@ -24,6 +28,11 @@ export default function Radar({ onPlan }: { onPlan: (id: string) => void }) {
   const [tags, setTags] = useState<SetState>(new Set());
   const [kws, setKwsState] = useState<string[]>(loadKeywords);
   const [kwInput, setKwInput] = useState('');
+  const [mtab, setMtab] = useState<MobileTab>('list');
+  const showTab = (t: MobileTab) => {
+    setMtab(t);
+    if (isMobile()) window.scrollTo(0, 0);
+  };
   const setKws = (next: string[]) => {
     setKwsState(next);
     saveKeywords(next);
@@ -72,6 +81,7 @@ export default function Radar({ onPlan }: { onPlan: (id: string) => void }) {
   }, [list, sel]);
   const selected = EXHIBITIONS.find((e) => e.id === sel);
   const next = upcoming.find((e) => e.start >= today);
+  const activeFilters = year.size + domain.size + region.size + status.size + tags.size + kws.length + (q.trim() ? 1 : 0);
 
   const chipRow = (items: [string, string][], set: SetState, setter: (s: SetState) => void, count: (v: string) => number) => (
     <div className="chips">
@@ -90,7 +100,7 @@ export default function Radar({ onPlan }: { onPlan: (id: string) => void }) {
     const sc = score(e);
     const hits = keywordHits(e, kws);
     return (
-      <button key={e.id} className="ev" aria-current={sel === e.id} onClick={() => setSel(e.id)}>
+      <button key={e.id} className="ev" aria-current={sel === e.id} onClick={() => { setSel(e.id); if (isMobile()) showTab('detail'); }}>
         <span className={`stripe ${e.status === 'ok' ? '' : e.status}`} />
         <span className="when">
           <span className="d">{e.approx ?? `${fmt(e.start)}–${fmt(e.end)}`}</span>
@@ -122,7 +132,19 @@ export default function Radar({ onPlan }: { onPlan: (id: string) => void }) {
   };
 
   return (
-    <div className="radar-layout">
+    <>
+    <div className="mtabs" role="tablist" aria-label="화면 전환">
+      <button role="tab" aria-selected={mtab === 'filter'} onClick={() => showTab('filter')}>
+        필터·관심{activeFilters > 0 && <span className="badge">{activeFilters}</span>}
+      </button>
+      <button role="tab" aria-selected={mtab === 'list'} onClick={() => showTab('list')}>
+        목록<span className="badge muted">{list.length}</span>
+      </button>
+      <button role="tab" aria-selected={mtab === 'detail'} onClick={() => showTab('detail')}>
+        상세
+      </button>
+    </div>
+    <div className="radar-layout" data-mtab={mtab}>
       <aside className="filters">
         <div className="card pad stack">
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="전시회·도시·기업 검색" aria-label="검색" />
@@ -204,9 +226,10 @@ export default function Radar({ onPlan }: { onPlan: (id: string) => void }) {
             ))}
           </div>
         </div>
+        <button className="btn primary mobile-only" onClick={() => showTab('list')}>결과 {list.length}개 보기</button>
       </aside>
 
-      <section className="stack" aria-label="전시회 목록">
+      <section className="stack list-pane" aria-label="전시회 목록">
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <h2 style={{ fontSize: 15 }}>{interestOn ? '관심 분야 일치순' : '전시회 목록 (월별)'}</h2>
           <span className="hint">{list.length}개 · 일정 확인 기준일 {DATA_CHECKED_AT}</span>
@@ -223,8 +246,12 @@ export default function Radar({ onPlan }: { onPlan: (id: string) => void }) {
       </section>
 
       <section className="card detail" aria-live="polite">
+        <div className="mobile-only detail-back">
+          <button className="btn sm" onClick={() => showTab('list')}>← 목록으로</button>
+        </div>
         {selected ? <ExhibitionDetail ex={selected} tags={tags} keywords={kws} onPlan={onPlan} /> : <div className="empty">전시회를 고르세요.</div>}
       </section>
     </div>
+    </>
   );
 }

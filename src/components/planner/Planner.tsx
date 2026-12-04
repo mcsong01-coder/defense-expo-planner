@@ -24,7 +24,18 @@ type StepKey = (typeof STEPS)[number][0];
 
 export default function Planner({ repo, planId, notify, onBack }: { repo: TripRepository; planId: string; notify: (m: string) => void; onBack: () => void }) {
   const [plan, setPlan] = useState<TripPlan | null | undefined>(undefined);
-  const [step, setStep] = useState<StepKey>('team');
+  const [step, setStepState] = useState<StepKey>('team');
+  const [mtab, setMtab] = useState<'work' | 'summary'>('work');
+  const isMobile = () => window.matchMedia('(max-width: 860px)').matches;
+  const setStep = (k: StepKey) => {
+    setStepState(k);
+    setMtab('work');
+    if (isMobile()) window.scrollTo(0, 0);
+  };
+  const showTab = (t: 'work' | 'summary') => {
+    setMtab(t);
+    if (isMobile()) window.scrollTo(0, 0);
+  };
   const timer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
@@ -73,7 +84,7 @@ export default function Planner({ repo, planId, notify, onBack }: { repo: TripRe
               disabled={locked}
               onChange={(e) => update((p) => ({ ...p, title: e.target.value }))}
               aria-label="출장명"
-              style={{ fontSize: 18, fontWeight: 700, minWidth: 320, background: 'transparent', border: '1px solid transparent' }}
+              style={{ fontSize: 18, fontWeight: 700, minWidth: 0, flex: '1 1 240px', background: 'transparent', border: '1px solid transparent' }}
             />
           </div>
           <span className="hint">
@@ -91,7 +102,15 @@ export default function Planner({ repo, planId, notify, onBack }: { repo: TripRe
       </div>
       {locked && <div className="note info" style={{ marginBottom: 12 }}>확정된 출장안은 수정할 수 없습니다. 바꾸려면 ‘새 버전으로 수정’을 누르세요.</div>}
 
-      <div className="plan-layout">
+      <div className="mtabs plan" role="tablist" aria-label="화면 전환">
+        <button role="tab" aria-selected={mtab === 'work'} onClick={() => showTab('work')}>
+          작성 · {STEPS.findIndex((s) => s[0] === step) + 1}/{STEPS.length}
+        </button>
+        <button role="tab" aria-selected={mtab === 'summary'} onClick={() => showTab('summary')}>
+          예산 요약
+        </button>
+      </div>
+      <div className="plan-layout" data-mtab={mtab}>
         <nav className="steps" aria-label="단계">
           {STEPS.map(([k, l], i) => (
             <button key={k} className="step" aria-current={step === k ? 'step' : undefined} onClick={() => setStep(k)}>
