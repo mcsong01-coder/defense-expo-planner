@@ -10,6 +10,9 @@ import EditStep from './EditStep';
 import BudgetStep from './BudgetStep';
 import ConfirmStep from './ConfirmStep';
 import BudgetSummary from './BudgetSummary';
+import { fetchUsdSellRate, fxNoteFor, kstDate, PLACEHOLDER_FX_NOTE } from '../../lib/fx';
+
+export type FxStatus = { state: 'idle' | 'loading' | 'ok' | 'error'; message?: string };
 
 export type Update = (fn: (p: TripPlan) => TripPlan) => void;
 
@@ -41,6 +44,27 @@ export default function Planner({ repo, planId, notify, onBack }: { repo: TripRe
   useEffect(() => {
     repo.get(planId).then(setPlan);
   }, [repo, planId]);
+
+  // 환율 자동 입력: 계획 작성일 기준 '살 때'(송금 보낼 때) 환율
+  const [fx, setFx] = useState<FxStatus>({ state: 'idle' });
+  const fxTried = useRef(false);
+  const loadFx = async (createdAt: string) => {
+    setFx({ state: 'loading' });
+    try {
+      const q = await fetchUsdSellRate(kstDate(createdAt));
+      update((p) => ({ ...p, budget: { ...p.budget, fxRate: q.tts, fxNote: fxNoteFor(q) } }));
+      setFx({ state: 'ok', message: `${q.rateDate} 고시 ${q.tts.toLocaleString('ko-KR')}원 적용` });
+    } catch (e) {
+      setFx({ state: 'error', message: e instanceof Error ? e.message : '환율을 가져오지 못했습니다.' });
+    }
+  };
+  useEffect(() => {
+    if (!plan || fxTried.current) return;
+    fxTried.current = true;
+    if (plan.status === 'draft' && plan.budget.fxNote === PLACEHOLDER_FX_NOTE) loadFx(plan.createdAt);
+    // 출장안을 처음 불러왔을 때 한 번만
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan]);
 
   const persist = (p: TripPlan) => {
     window.clearTimeout(timer.current);
@@ -124,7 +148,7 @@ export default function Planner({ repo, planId, notify, onBack }: { repo: TripRe
             {step === 'team' && <TeamStep plan={plan} update={update} />}
             {step === 'propose' && <ProposeStep plan={plan} ex={ex} update={update} onApplied={() => { notify('일정안을 적용했습니다'); setStep('edit'); }} />}
             {step === 'edit' && <EditStep plan={plan} ex={ex} update={update} />}
-            {step === 'budget' && <BudgetStep plan={plan} ex={ex} update={update} />}
+            {step === 'budget' && <BudgetStep plan={plan} ex={ex} update={update} fx={fx} onRefreshFx={() => loadFx(plan.createdAt)} />}
             {step === 'confirm' && <ConfirmStep plan={plan} ex={ex} replace={replace} notify={notify} />}
           </fieldset>
           <div className="row" style={{ justifyContent: 'space-between', borderTop: '1px solid var(--line)', paddingTop: 12 }}>
