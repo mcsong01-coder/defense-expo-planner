@@ -3,9 +3,10 @@ import { RATES, RULE_VERSION, CLASS_LABEL } from '../../data/travelRules';
 import { computeBudget, defaultFare, krw, usd } from '../../lib/budget';
 import { autoDays, flightPlanFor, uid } from '../../lib/itinerary';
 import { FARE_NOTE } from '../../data/flights';
-import type { Update } from './Planner';
+import type { FxStatus, Update } from './Planner';
+import { kstDate } from '../../lib/fx';
 
-export default function BudgetStep({ plan, ex, update }: { plan: TripPlan; ex: Exhibition; update: Update }) {
+export default function BudgetStep({ plan, ex, update, fx, onRefreshFx }: { plan: TripPlan; ex: Exhibition; update: Update; fx?: FxStatus; onRefreshFx?: () => void }) {
   const b = computeBudget(plan, ex);
   const auto = autoDays(plan);
   const setB = (patch: Partial<TripPlan['budget']>) => update((p) => ({ ...p, budget: { ...p.budget, ...patch } }));
@@ -29,7 +30,7 @@ export default function BudgetStep({ plan, ex, update }: { plan: TripPlan; ex: E
       <div className="card pad row" style={{ alignItems: 'flex-end' }}>
         <label className="field">
           <span>환율(원/$)</span>
-          <input type="number" min={0} step={1} value={plan.budget.fxRate} onChange={(e) => setB({ fxRate: num(e.target.value) })} style={{ width: 110 }} />
+          <input type="number" min={0} step={0.01} value={plan.budget.fxRate} onChange={(e) => setB({ fxRate: num(e.target.value) })} style={{ width: 110 }} />
         </label>
         <label className="field" style={{ flex: 1, minWidth: 200 }}>
           <span>환율 기준 메모</span>
@@ -42,6 +43,16 @@ export default function BudgetStep({ plan, ex, update }: { plan: TripPlan; ex: E
           </label>
         ))}
       </div>
+      <div className="row" style={{ marginTop: -4 }}>
+        {onRefreshFx && (
+          <button className="btn sm" type="button" disabled={fx?.state === 'loading'} onClick={onRefreshFx}>
+            {fx?.state === 'loading' ? '환율 가져오는 중…' : `작성일(${kstDate(plan.createdAt)}) 환율 다시 가져오기`}
+          </button>
+        )}
+        {fx?.state === 'ok' && <span className="hint" style={{ color: 'var(--ok)' }}>{fx.message}</span>}
+        {fx?.state === 'error' && <span className="hint" style={{ color: 'var(--bad)' }}>환율을 가져오지 못했습니다: {fx.message} 직접 입력해 주세요.</span>}
+      </div>
+      <p className="hint">환율은 계획 작성일 기준 한국수출입은행 고시 미국 달러 ‘송금 보낼 때’(전신환매도율, 은행에서 달러를 살 때) 값을 자동으로 넣습니다. 주말·공휴일이면 직전 고시일 값을 씁니다. 직접 고쳐도 됩니다.</p>
       <p className="hint">일수를 비워 두면 일정에서 자동 계산한 값을 씁니다. 하루 종일 기내에 있는 날은 식비 일수에서 빼는 등 기관 처리 기준에 맞게 고치세요.</p>
 
       <div className="card pad stack">

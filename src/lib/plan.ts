@@ -1,3 +1,4 @@
+import { PLACEHOLDER_FX_NOTE } from './fx';
 import type { Exhibition, TripPlan } from '../types';
 import { accessFor, buildItems, propose, uid, type Proposal } from './itinerary';
 
@@ -24,7 +25,7 @@ export function createPlan(ex: Exhibition): TripPlan {
     items: buildItems(ex, p),
     budget: {
       fxRate: DEFAULT_FX,
-      fxNote: '가정치(실제 적용 환율로 수정)',
+      fxNote: PLACEHOLDER_FX_NOTE,
       fareOverrides: {},
       others: [],
       includeReserve: false,
